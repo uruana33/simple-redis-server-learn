@@ -5,8 +5,8 @@ use crate::RespFrame;
 pub struct RespArray(pub(crate) Vec<RespFrame>);
 
 impl RespArray {
-    pub fn new(value: Vec<RespFrame>) -> Self {
-        RespArray(value)
+    pub fn new(value: impl Into<Vec<RespFrame>>) -> Self {
+        RespArray(value.into())
     }
 }
 

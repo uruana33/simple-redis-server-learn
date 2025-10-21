@@ -1,12 +1,21 @@
-use std::{collections::BTreeMap, ops::Deref};
+use std::{
+    collections::BTreeMap,
+    ops::{Deref, DerefMut},
+};
 
 use crate::RespFrame;
 
 pub struct RespMap(pub(crate) BTreeMap<String, RespFrame>);
 
 impl RespMap {
-    pub fn new(value: BTreeMap<String, RespFrame>) -> Self {
-        RespMap(value)
+    pub fn new() -> Self {
+        RespMap(BTreeMap::new())
+    }
+}
+
+impl Default for RespMap {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -24,5 +33,11 @@ impl Deref for RespMap {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl DerefMut for RespMap {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
     }
 }

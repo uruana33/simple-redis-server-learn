@@ -4,8 +4,9 @@ use std::ops::Deref;
 pub struct RespSet(pub(crate) Vec<RespFrame>);
 
 impl RespSet {
-    pub fn new(value: Vec<RespFrame>) -> Self {
-        RespSet(value)
+    pub fn new(value: impl Into<Vec<RespFrame>>) -> Self {
+        // TODO: 去重
+        RespSet(value.into())
     }
 }
 

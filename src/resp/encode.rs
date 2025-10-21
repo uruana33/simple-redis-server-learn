@@ -143,8 +143,11 @@ impl RespEncode for f64 {
             return b",-inf\r\n".to_vec();
         }
         // 对于大数或小数使用科学记数法，否则使用定点表示法
-        let ret = if self.abs() >= 1e10 || (self.abs() < 1e-4 && self.abs() > 0.0) {
-            format!(",{:e}\r\n", self).into_bytes()
+        let ret = if self.abs() >= 1e6 || (self.abs() < 1e-4 && self.abs() > 0.0) {
+            let formatted = format!(",{:e}\r\n", self);
+            // 将 "e" 替换为 "e+"，但保留 "e-" 不变
+            let formatted = formatted.replace("e", "e+").replace("e+-", "e-");
+            formatted.into_bytes()
         } else {
             format!(",{}\r\n", self).into_bytes()
         };
@@ -153,6 +156,7 @@ impl RespEncode for f64 {
 }
 
 // map
+// key only supports simple string
 impl RespEncode for RespMap {
     fn encode(self) -> Vec<u8> {
         let mut buf = Vec::with_capacity(BUFF_CAPACITY);
@@ -189,112 +193,158 @@ mod tests {
 
     #[test]
     fn test_encode_simple_string() {
-        assert_eq!(
-            SimpleString::encode(SimpleString::new("Hello".to_string())),
-            b"+Hello\r\n"
-        );
-        assert_eq!(
-            SimpleString::encode(SimpleString::new("World".to_string())),
-            b"+World\r\n"
-        );
-        assert_eq!(
-            SimpleString::encode(SimpleString::new("Hello World".to_string())),
-            b"+Hello World\r\n"
-        );
-        assert_eq!(
-            SimpleString::encode(SimpleString::new("".to_string())),
-            b"+\r\n"
-        );
+        let frame: RespFrame = SimpleString::new("Hello".to_string()).into();
+        assert_eq!(frame.encode(), b"+Hello\r\n");
+
+        let frame: RespFrame = SimpleString::new("World".to_string()).into();
+        assert_eq!(frame.encode(), b"+World\r\n");
+
+        let frame: RespFrame = SimpleString::new("Hello World".to_string()).into();
+        assert_eq!(frame.encode(), b"+Hello World\r\n");
+
+        let frame: RespFrame = SimpleString::new("".to_string()).into();
+        assert_eq!(frame.encode(), b"+\r\n");
     }
 
     #[test]
     fn test_encode_simple_error() {
-        assert_eq!(
-            SimpleError::encode(SimpleError::new("Error".to_string())),
-            b"-Error\r\n"
-        );
-        assert_eq!(
-            SimpleError::encode(SimpleError::new("".to_string())),
-            b"-\r\n"
-        );
-        assert_eq!(
-            SimpleError::encode(SimpleError::new("Hello World".to_string())),
-            b"-Hello World\r\n"
-        );
+        let frame: RespFrame = SimpleError::new("Error".to_string()).into();
+        assert_eq!(frame.encode(), b"-Error\r\n");
+        let frame: RespFrame = SimpleError::new("".to_string()).into();
+        assert_eq!(frame.encode(), b"-\r\n");
+        let frame: RespFrame = SimpleError::new("Hello World".to_string()).into();
+        assert_eq!(frame.encode(), b"-Hello World\r\n");
     }
 
     #[test]
     fn test_encode_i64() {
-        assert_eq!(i64::encode(100), b":100\r\n");
-        assert_eq!(i64::encode(-100), b":-100\r\n");
-        assert_eq!(i64::encode(0), b":0\r\n");
-        assert_eq!(i64::encode(i64::MAX), b":9223372036854775807\r\n");
-        assert_eq!(i64::encode(i64::MIN), b":-9223372036854775808\r\n");
+        let frame: RespFrame = RespFrame::Integer(100);
+        assert_eq!(frame.encode(), b":100\r\n");
+        let frame: RespFrame = RespFrame::Integer(-100);
+        assert_eq!(frame.encode(), b":-100\r\n");
+        let frame: RespFrame = 0.into();
+        assert_eq!(frame.encode(), b":0\r\n");
+        let frame: RespFrame = i64::MAX.into();
+        assert_eq!(frame.encode(), b":9223372036854775807\r\n");
+        let frame: RespFrame = i64::MIN.into();
+        assert_eq!(frame.encode(), b":-9223372036854775808\r\n");
     }
 
     #[test]
     fn test_encode_bulk_string() {
-        assert_eq!(
-            BulkString::encode(BulkString::new(b"Hello".to_vec())),
-            b"$5\r\nHello\r\n"
-        );
-        assert_eq!(
-            BulkString::encode(BulkString::new(b"".to_vec())),
-            b"$0\r\n\r\n"
-        );
-        assert_eq!(
-            BulkString::encode(BulkString::new(b"Hello World".to_vec())),
-            b"$11\r\nHello World\r\n"
-        );
+        let frame: RespFrame = BulkString::new(b"Hello".to_vec()).into();
+        assert_eq!(frame.encode(), b"$5\r\nHello\r\n");
+        let frame: RespFrame = BulkString::new(b"".to_vec()).into();
+        assert_eq!(frame.encode(), b"$0\r\n\r\n");
+        let frame: RespFrame = RespFrame::BulkString(BulkString::new(b"Hello World".to_vec()));
+        assert_eq!(frame.encode(), b"$11\r\nHello World\r\n");
     }
 
     #[test]
     fn test_encode_null_bulk_string() {
-        assert_eq!(RespNullBulkString::encode(RespNullBulkString), b"$-1\r\n");
+        let frame: RespFrame = RespNullBulkString.into();
+        assert_eq!(frame.encode(), b"$-1\r\n");
     }
 
     #[test]
     fn test_encode_array() {
-        assert_eq!(RespArray::encode(RespArray::new(vec![])), b"*0\r\n");
-        assert_eq!(
-            RespArray::encode(RespArray::new(vec![RespFrame::SimpleString(
-                SimpleString::new("Hello".to_string())
-            )])),
-            b"*1\r\n+Hello\r\n"
-        );
-        assert_eq!(
-            RespArray::encode(RespArray::new(vec![
-                RespFrame::SimpleString(SimpleString::new("Hello".to_string())),
-                RespFrame::SimpleString(SimpleString::new("World".to_string()))
-            ])),
-            b"*2\r\n+Hello\r\n+World\r\n"
-        );
+        let frame: RespFrame = RespArray::new(vec![]).into();
+        assert_eq!(frame.encode(), b"*0\r\n");
+        let frame: RespFrame = RespArray::new(vec![
+            SimpleString::new("Hello".to_string()).into(),
+            SimpleString::new("World".to_string()).into(),
+        ])
+        .into();
+        assert_eq!(frame.encode(), b"*2\r\n+Hello\r\n+World\r\n");
     }
 
     #[test]
     fn test_encode_null_array() {
-        assert_eq!(RespNullArray::encode(RespNullArray), b"*-1\r\n");
+        let frame: RespFrame = RespNullArray.into();
+        assert_eq!(frame.encode(), b"*-1\r\n");
     }
 
     #[test]
     fn test_encode_null() {
-        assert_eq!(RespNull::encode(RespNull), b"_\r\n");
+        let frame: RespFrame = RespNull.into();
+        assert_eq!(frame.encode(), b"_\r\n");
     }
 
     #[test]
     fn test_encode_boolean() {
-        assert_eq!(bool::encode(true), b"#t\r\n");
-        assert_eq!(bool::encode(false), b"#f\r\n");
+        let frame: RespFrame = true.into();
+        assert_eq!(frame.encode(), b"#t\r\n");
+        let frame: RespFrame = false.into();
+        assert_eq!(frame.encode(), b"#f\r\n");
     }
 
     #[test]
     fn test_encode_double() {
-        assert_eq!(f64::encode(1.23), b",1.23\r\n");
-        // 科学计数法测试
-        assert_eq!(f64::encode(1.23e10), b",1.23e10\r\n");
-        assert_eq!(f64::encode(1.23e-10), b",1.23e-10\r\n");
-        assert_eq!(f64::encode(f64::INFINITY), b",+inf\r\n");
-        assert_eq!(f64::encode(f64::NEG_INFINITY), b",-inf\r\n");
-        assert_eq!(f64::encode(f64::NAN), b",nan\r\n");
+        let frame: RespFrame = RespFrame::Double(1.23);
+        assert_eq!(frame.encode(), b",1.23\r\n");
+        let frame: RespFrame = RespFrame::Double(1.23e10);
+        assert_eq!(frame.encode(), b",1.23e+10\r\n");
+        let frame: RespFrame = RespFrame::Double(1.23e-10);
+        assert_eq!(frame.encode(), b",1.23e-10\r\n");
+        let frame: RespFrame = f64::INFINITY.into();
+        assert_eq!(frame.encode(), b",+inf\r\n");
+        let frame: RespFrame = f64::NEG_INFINITY.into();
+        assert_eq!(frame.encode(), b",-inf\r\n");
+        let frame: RespFrame = f64::NAN.into();
+        assert_eq!(frame.encode(), b",nan\r\n");
+
+        let frame: RespFrame = 123.456.into();
+        assert_eq!(frame.encode(), b",123.456\r\n");
+        let frame: RespFrame = (-123.456).into();
+        assert_eq!(frame.encode(), b",-123.456\r\n");
+        let frame: RespFrame = 1.23e+6.into();
+        assert_eq!(frame.encode(), b",1.23e+6\r\n");
+        let frame: RespFrame = 1.23e+0.into();
+        assert_eq!(frame.encode(), b",1.23\r\n");
+        let frame: RespFrame = 1.23e+1.into();
+        assert_eq!(frame.encode(), b",12.3\r\n");
+        let frame: RespFrame = 1.23e-0.into();
+        assert_eq!(frame.encode(), b",1.23\r\n");
+        let frame: RespFrame = 1.23e-1.into();
+        assert_eq!(frame.encode(), b",0.123\r\n");
+        let frame: RespFrame = (-1.23e-5).into();
+        assert_eq!(frame.encode(), b",-1.23e-5\r\n");
+    }
+
+    #[test]
+    fn test_encode_map() {
+        let frame: RespFrame = RespMap::new().into();
+        assert_eq!(frame.encode(), b"%0\r\n");
+        let mut m = RespMap::new();
+        m.insert("first".to_string(), 1.into());
+        m.insert("second".to_string(), 2.into());
+        let frame: RespFrame = m.into();
+        assert_eq!(frame.encode(), b"%2\r\n+first\r\n:1\r\n+second\r\n:2\r\n");
+
+        let mut inner_map = RespMap::new();
+        inner_map.insert("a".to_string(), 1.into());
+        let mut m = RespMap::new();
+        m.insert(
+            "hello".to_string(),
+            BulkString::new(b"world".to_vec()).into(),
+        );
+        m.insert("foo".to_string(), (-123456.78).into());
+        m.insert("boo".to_string(), true.into());
+        m.insert("zar".to_string(), inner_map.into());
+        let frame: RespFrame = m.into();
+        assert_eq!(frame.encode(), b"%4\r\n+boo\r\n#t\r\n+foo\r\n,-123456.78\r\n+hello\r\n$5\r\nworld\r\n+zar\r\n%1\r\n+a\r\n:1\r\n")
+    }
+
+    #[test]
+    fn test_encode_set() {
+        let frame: RespFrame = RespSet::new(vec![]).into();
+        assert_eq!(frame.encode(), b"~0\r\n");
+        let s = RespSet::new(vec![1.into(), 2.into()]);
+        let frame: RespFrame = s.into();
+        assert_eq!(frame.encode(), b"~2\r\n:1\r\n:2\r\n");
+
+        let s = RespSet::new(vec![RespArray::new(vec![1.into(), 2.into()]).into()]);
+        let frame: RespFrame = s.into();
+        assert_eq!(frame.encode(), b"~1\r\n*2\r\n:1\r\n:2\r\n");
     }
 }
