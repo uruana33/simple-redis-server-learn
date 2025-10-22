@@ -5,6 +5,7 @@ use std::{
 
 use crate::RespFrame;
 
+#[derive(Debug, PartialEq)]
 pub struct RespMap(pub(crate) BTreeMap<String, RespFrame>);
 
 impl RespMap {

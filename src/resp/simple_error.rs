@@ -1,5 +1,6 @@
 use std::ops::Deref;
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct SimpleError(pub(crate) String);
 
 impl SimpleError {

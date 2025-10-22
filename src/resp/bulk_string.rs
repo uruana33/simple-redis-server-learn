@@ -1,5 +1,6 @@
 use std::ops::Deref;
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct BulkString(pub(crate) Vec<u8>);
 
 impl BulkString {
@@ -16,4 +17,5 @@ impl Deref for BulkString {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct RespNullBulkString;

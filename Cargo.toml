@@ -12,3 +12,4 @@ authors=["uruana <uruana33@163.com>"]
 anyhow = "1.0.100"
 bytes = "1.10.1"
 enum_dispatch = "0.3.13"
+thiserror = "2.0.17"
