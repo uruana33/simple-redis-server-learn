@@ -1,15 +1,32 @@
 mod hmap;
 mod map;
 
-use std::string::FromUtf8Error;
-
-use crate::{Backend, RespArray, RespDecodeError, RespFrame};
+use crate::{Backend, RespArray, RespDecodeError, RespFrame, SimpleString};
 use anyhow::Result;
+use enum_dispatch::enum_dispatch;
+use std::string::FromUtf8Error;
 use thiserror::Error;
 
+#[enum_dispatch]
 pub trait CommandExecutor {
     fn execute(self, backend: Backend) -> RespFrame;
 }
+
+// 使用enum_dispatch实现CommandExecutor trait,以下代码都不需要了
+/*
+impl CommandExecutor for Command {
+    fn execute(self, backend: Backend) -> RespFrame {
+        match self {
+            Command::Get(cmd) => cmd.execute(backend),
+            Command::Set(cmd) => cmd.execute(backend),
+            Command::HGet(cmd) => cmd.execute(backend),
+            Command::HSet(cmd) => cmd.execute(backend),
+            Command::HGetAll(cmd) => cmd.execute(backend),
+            Command::Unknown(_) => SimpleString::new("OK").into(),
+        }
+    }
+}
+*/
 
 // redis 客户端command是一个RespArray
 // PING => "*1\r\n$4\r\nPING\r\n"
@@ -24,6 +41,7 @@ pub trait CommandExecutor {
 // 从上面的例子可以看出RespArray的第一个元素是命令, 后面是命令的参数, 其中key, field的值是BulkString, value的类型可以是任何RespFrame
 // TODO: 需要将这些RespArray转换为Command, 即要实现From<RespArray> for Command
 #[derive(Debug)]
+#[enum_dispatch(CommandExecutor)]
 pub enum Command {
     Get(CommandGet),
     Set(CommandSet),
@@ -65,6 +83,12 @@ pub struct CommandHGetAll {
 #[derive(Debug)]
 pub struct UnknownCommand;
 
+impl CommandExecutor for UnknownCommand {
+    fn execute(self, _backend: Backend) -> RespFrame {
+        SimpleString::new("OK").into()
+    }
+}
+
 #[derive(Error, Debug)]
 pub enum CommandError {
     #[error("invalid command: {0}")]
@@ -78,6 +102,20 @@ pub enum CommandError {
 
     #[error("from utf8 error: {0}")]
     FromUtf8Error(#[from] FromUtf8Error),
+}
+
+impl TryFrom<RespFrame> for Command {
+    type Error = CommandError;
+
+    fn try_from(value: RespFrame) -> Result<Self, Self::Error> {
+        match value {
+            RespFrame::Array(ref arr) => Ok(Command::try_from(arr.clone())?),
+            _ => Err(CommandError::InvalidCommand(format!(
+                "invalid redis-cli command: {:?}",
+                value
+            ))),
+        }
+    }
 }
 
 impl TryFrom<RespArray> for Command {
@@ -104,6 +142,8 @@ impl TryFrom<RespArray> for Command {
     }
 }
 
+// 使用enum_dispatch实现From trait,以下代码都不需要了
+/*
 // 为 Command 枚举实现 From trait
 impl From<CommandGet> for Command {
     fn from(cmd: CommandGet) -> Self {
@@ -140,6 +180,7 @@ impl From<UnknownCommand> for Command {
         Command::Unknown(UnknownCommand)
     }
 }
+ */
 
 pub fn check_and_parse_command(
     value: RespArray,

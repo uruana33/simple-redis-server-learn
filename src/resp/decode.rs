@@ -66,8 +66,9 @@ impl RespDecode for RespFrame {
             Some(p) if *p == b',' => Ok(f64::decode(buf)?.into()),
             Some(p) if *p == b'%' => Ok(RespMap::decode(buf)?.into()),
             Some(p) if *p == b'~' => Ok(RespSet::decode(buf)?.into()),
+            None => Err(RespDecodeError::NotComplete), // TODO: 不能少,因为如果buf为空,数据还没来,则返回NotComplete
             _ => Err(RespDecodeError::InvalidFrameType(format!(
-                "invalid frame: {:?}",
+                "invalid frame: <{:?}>",
                 buf
             ))),
         }
