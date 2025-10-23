@@ -2,7 +2,7 @@ use std::ops::Deref;
 
 use crate::RespFrame;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct RespArray(pub(crate) Vec<RespFrame>);
 
 impl RespArray {
@@ -28,5 +28,5 @@ impl Deref for RespArray {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct RespNullArray;

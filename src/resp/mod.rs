@@ -12,18 +12,19 @@ use bytes::BytesMut;
 use enum_dispatch::enum_dispatch;
 use thiserror::Error;
 
-use crate::resp::array::{RespArray, RespNullArray};
-use crate::resp::bulk_string::{BulkString, RespNullBulkString};
-use crate::resp::map::RespMap;
-use crate::resp::null::RespNull;
-use crate::resp::set::RespSet;
-use crate::resp::simple_error::SimpleError;
-use crate::resp::simple_string::SimpleString;
+// 重新导出类型，使其在 crate 根级别可用
+pub use crate::resp::array::{RespArray, RespNullArray};
+pub use crate::resp::bulk_string::{BulkString, RespNullBulkString};
+pub use crate::resp::map::RespMap;
+pub use crate::resp::null::RespNull;
+pub use crate::resp::set::RespSet;
+pub use crate::resp::simple_error::SimpleError;
+pub use crate::resp::simple_string::SimpleString;
 
 // NOTE: 为什么采用enum, 而不是定义各个struct
 // 为了方便后续trait实现处理
 #[enum_dispatch(RespEncode)]
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum RespFrame {
     SimpleString(SimpleString),
     SimpleError(SimpleError),

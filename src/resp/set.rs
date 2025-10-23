@@ -1,7 +1,7 @@
 use crate::RespFrame;
 use std::ops::Deref;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct RespSet(pub(crate) Vec<RespFrame>);
 
 impl RespSet {

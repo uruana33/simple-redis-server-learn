@@ -156,7 +156,7 @@ impl RespDecode for BulkString {
             .parse::<i64>()
             .map_err(|e| RespDecodeError::ParseIntError(e.to_string()))?;
         let value = buf.split_to(length as usize + 2);
-        Ok(BulkString::new(value.into()))
+        Ok(BulkString::new(&value[..length as usize]))
     }
 }
 
@@ -329,7 +329,7 @@ mod tests {
     fn test_decode_bulk_string() -> Result<()> {
         let mut buf = BytesMut::from(&b"$5\r\nhello\r\n"[..]);
         let frame = BulkString::decode(&mut buf)?;
-        assert_eq!(frame.0, b"hello\r\n");
+        assert_eq!(frame.0, b"hello");
         Ok(())
     }
 
@@ -348,8 +348,8 @@ mod tests {
         assert_eq!(
             frame,
             RespArray::new(vec![
-                BulkString::new(b"hello\r\n".to_vec()).into(),
-                BulkString::new(b"world\r\n".to_vec()).into()
+                BulkString::new(b"hello".to_vec()).into(),
+                BulkString::new(b"world".to_vec()).into()
             ])
         );
         Ok(())

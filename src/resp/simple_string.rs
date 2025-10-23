@@ -1,6 +1,6 @@
 use std::ops::Deref;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct SimpleString(pub(crate) String);
 
 impl SimpleString {
